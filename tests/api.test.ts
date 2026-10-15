@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { askStream, createManualKnowledge, type StreamEvent } from '@/lib/api'
+import { ApiError, askStream, createManualKnowledge, findRunningAnswer, TURN_RUNNING, type StreamEvent } from '@/lib/api'
 import { normalizeBaseUrl, saveSettings, webBaseUrl } from '@/lib/settings'
 
 const BASE = 'http://wiki.test/api/v1'
@@ -33,6 +33,35 @@ describe('api', () => {
     await saveSettings({ baseUrl: BASE, apiKey: 'sk-test' })
   })
   afterEach(() => vi.unstubAllGlobals())
+
+  it('turns the server\'s "another turn is already running" 409 into a typed, readable error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ success: false, error: { code: 409, message: 'another turn is already running in this session' } }),
+      { status: 409, headers: { 'Content-Type': 'application/json' } },
+    )))
+    const err = await askStream('s1', { query: '问题', agentId: 'a', onEvent: () => {} }).catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err.code).toBe(TURN_RUNNING)
+    expect(err.status).toBe(409)
+    expect(err.message).toBe('上一条回答还在服务器上生成，答完才能问下一条')
+  })
+
+  it('finds the newest unfinished answer in a session', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: true, data: [
+      { id: 'u1', role: 'user', created_at: '2026-10-15T10:00:00Z' },
+      { id: 'a1', role: 'assistant', is_completed: true, created_at: '2026-10-15T10:00:01Z' },
+      { id: 'u2', role: 'user', created_at: '2026-10-15T10:05:00Z' },
+      { id: 'a2', role: 'assistant', is_completed: false, created_at: '2026-10-15T10:05:01Z' },
+    ] }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await findRunningAnswer('s1')).toBe('a2')
+    expect(fetchMock.mock.calls[0]![0]).toBe(`${BASE}/messages/s1/load?limit=10`)
+
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: true, data: [
+      { id: 'a1', role: 'assistant', is_completed: true, created_at: '2026-10-15T10:00:01Z' },
+    ] }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    expect(await findRunningAnswer('s1')).toBe('')
+  })
 
   it('parses SSE events split across arbitrary chunk boundaries and stops at complete', async () => {
     const body = ev({ response_type: 'agent_query', assistant_message_id: 'm1', done: true })

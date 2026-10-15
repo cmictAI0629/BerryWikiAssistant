@@ -54,6 +54,24 @@
       </div>
     </div>
 
+    <div v-if="queue.length || serverBusySince || waitNotice" class="queue bw-card">
+      <template v-if="serverBusySince">
+        <p class="queue__title">上一条回答还在服务器上生成，答完后自动发送下面的问题（已等 {{ serverWaited }} 秒）</p>
+      </template>
+      <p v-else-if="queue.length" class="queue__title">正在回答，下面的问题答完后依次发送</p>
+      <p v-if="waitNotice" class="queue__notice">{{ waitNotice }}</p>
+      <ol v-if="queue.length" class="queue__list">
+        <li v-for="(q, k) in queue" :key="k">
+          <span>{{ q }}</span>
+          <button type="button" title="不发这条了" @click="queue.splice(k, 1)">✕</button>
+        </li>
+      </ol>
+      <div v-if="queue.length || serverBusySince" class="queue__actions">
+        <button v-if="serverBusySince" type="button" class="queue__primary" @click="stopServerRun">停止上一条，马上发</button>
+        <button type="button" @click="cancelQueue">全部取消</button>
+      </div>
+    </div>
+
     <div class="composer bw-card" :class="{ 'is-busy': busy }">
       <div v-if="images.length || withPage" class="composer__chips">
         <span v-if="withPage" class="composer__chip">📄 附带当前网页 <button type="button" @click="withPage = false">✕</button></span>
@@ -96,7 +114,7 @@ import { browser } from 'wxt/browser'
 import { storage } from 'wxt/utils/storage'
 import AgentAvatar from '@/components/AgentAvatar.vue'
 import {
-  askStream, createSession, stopGeneration,
+  ApiError, askStream, createSession, findRunningAnswer, stopGeneration, TURN_RUNNING,
   type Agent, type KnowledgeBase, type Reference, type StreamEvent,
 } from '@/lib/api'
 import { renderMarkdown } from '@/lib/markdown'
@@ -143,6 +161,21 @@ let controller: AbortController | null = null
 const waited = ref(0)
 let waitTimer: ReturnType<typeof setInterval> | undefined
 let assistantMessageId = ''
+
+// ---- 排队 ----
+// 同一个会话同时只能答一条。正在回答时再提问（连着划词「问知识助手」最常见）先排队，答完自动发；
+// 服务器上还有一条在生成（侧边栏关掉再打开、网络断过，扩展自己不知道）时，问题也放进队列，
+// 每隔几秒看一次那条答完没有，答完再发；也可以直接停掉那条马上发。
+const queue = ref<string[]>([])
+/** >0：服务器上还有回答在生成，从这个时间开始等 */
+const serverBusySince = ref(0)
+const serverWaited = ref(0)
+const SERVER_POLL_MS = 4000
+// 后端超过 30 分钟没进展的回答会被当作中断自动放行，等到这里也就够了
+const SERVER_WAIT_LIMIT_MS = 35 * 60 * 1000
+let serverPoll: ReturnType<typeof setInterval> | undefined
+let serverTick: ReturnType<typeof setInterval> | undefined
+const waitNotice = ref('')
 
 const currentAgent = computed(() => props.agents.find((a) => a.id === agentId.value) || null)
 
@@ -272,7 +305,12 @@ async function ask(q: string, opts: { agentId?: string; knowledgeBaseIds?: strin
 
 async function send(text?: string) {
   const q = (text ?? query.value).trim()
-  if (!q || busy.value || !agentId.value) return
+  if (!q || !agentId.value) return
+  if (busy.value || serverBusySince.value) {
+    queue.value.push(q)
+    query.value = ''
+    return
+  }
   busy.value = true
   query.value = ''
   const imgs = images.value.splice(0)
@@ -305,7 +343,15 @@ async function send(text?: string) {
       onEvent: (e) => onEvent(msg, e),
     })
   } catch (e) {
-    msg.error = (e as Error).message
+    if (e instanceof ApiError && e.code === TURN_RUNNING) {
+      // 服务器还没答完上一条：撤回刚放上去的这一问一答，问题回到队首，等那条答完再发
+      const at = messages.value.indexOf(msg)
+      if (at > 0) messages.value.splice(at - 1, 2)
+      queue.value.unshift(q)
+      startServerWait()
+    } else {
+      msg.error = (e as Error).message
+    }
   } finally {
     clearInterval(waitTimer)
     msg.streaming = false
@@ -313,7 +359,64 @@ async function send(text?: string) {
     controller = null
     persist()
     scrollToEnd()
+    drainQueue()
   }
+}
+
+function drainQueue() {
+  if (busy.value || serverBusySince.value || !queue.value.length) return
+  const next = queue.value.shift()!
+  void nextTick(() => send(next))
+}
+
+function startServerWait() {
+  if (serverBusySince.value) return
+  serverBusySince.value = Date.now()
+  serverWaited.value = 0
+  waitNotice.value = ''
+  serverTick = setInterval(() => { serverWaited.value = Math.round((Date.now() - serverBusySince.value) / 1000) }, 1000)
+  serverPoll = setInterval(() => void checkServerFree(), SERVER_POLL_MS)
+}
+
+function endServerWait() {
+  clearInterval(serverPoll)
+  clearInterval(serverTick)
+  serverBusySince.value = 0
+}
+
+async function checkServerFree() {
+  if (!serverBusySince.value || !sessionId.value) return
+  if (Date.now() - serverBusySince.value > SERVER_WAIT_LIMIT_MS) {
+    endServerWait()
+    waitNotice.value = '等了很久上一条还没答完，排队的问题已经清空。可以点「新对话」换个会话再问。'
+    queue.value = []
+    return
+  }
+  try {
+    if (await findRunningAnswer(sessionId.value)) return
+  } catch {
+    return // 查不到就下一轮再看
+  }
+  endServerWait()
+  drainQueue()
+}
+
+/** 停掉服务器上那条，马上发排队的问题 */
+async function stopServerRun() {
+  if (!sessionId.value) return
+  try {
+    const id = await findRunningAnswer(sessionId.value)
+    if (id) await stopGeneration(sessionId.value, id)
+  } catch { /* 停不掉也没关系，发的时候服务器会再说一次 */ }
+  endServerWait()
+  // 给服务器一点时间收尾，再发
+  setTimeout(drainQueue, 800)
+}
+
+function cancelQueue() {
+  endServerWait()
+  queue.value = []
+  waitNotice.value = ''
 }
 
 function onEvent(msg: Message, e: StreamEvent) {
@@ -416,6 +519,7 @@ async function stop() {
 
 function reset() {
   if (busy.value) void stop()
+  cancelQueue()
   messages.value = []
   sessionId.value = ''
   withPage.value = false
@@ -548,6 +652,34 @@ defineExpose({ ask, reset })
 }
 
 .msg__tools button:hover { background: var(--bw-brand-soft); color: var(--bw-brand); }
+
+/* 排队：正在回答 / 服务器上还有回答在生成时，后来的问题先在这里等 */
+.queue { margin: 0 10px 8px; padding: 8px 10px; font-size: 13px; }
+.queue__title { margin: 0 0 6px; color: var(--bw-text-2); }
+.queue__notice { margin: 0 0 6px; color: var(--bw-danger); }
+.queue__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.queue__list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--bw-brand-soft);
+  color: var(--bw-text);
+}
+.queue__list li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue__list li button { border: 0; background: transparent; color: var(--bw-text-3); cursor: pointer; }
+.queue__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.queue__actions button {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--bw-line);
+  background: var(--bw-card);
+  color: var(--bw-text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+.queue__actions .queue__primary { border-color: var(--bw-brand); background: var(--bw-brand); color: #fff; }
 
 .composer { margin: 0 10px 10px; padding: 8px 10px; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
 .composer:focus-within { border-color: color-mix(in srgb, var(--bw-brand) 50%, transparent); box-shadow: 0 0 0 3px var(--bw-brand-soft); }

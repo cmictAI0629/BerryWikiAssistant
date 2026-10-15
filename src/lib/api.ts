@@ -42,8 +42,12 @@ async function request<T>(path: string, init: RequestInit = {}, settings?: Setti
   return body as T
 }
 
+/** 服务器上这个会话还有一条回答在生成（同一会话同时只能答一条）。错误码，界面据此排队等待 */
+export const TURN_RUNNING = 'turn_running'
+
 function friendlyError(status: number, message: string): string {
   if (status === 401) return 'API Key 无效或已被吊销，请检查后重新登录'
+  if (status === 409 && /another turn is already running/i.test(message)) return '上一条回答还在服务器上生成，答完才能问下一条'
   if (status === 403 && /scope/i.test(message)) return 'API Key 的权限不够：需要「检索知识库」「对话能力」「写入知识库内容」，或完整权限'
   return message
 }
@@ -179,6 +183,16 @@ export async function stopGeneration(sessionId: string, messageId: string): Prom
   })
 }
 
+/**
+ * 这个会话里还没生成完的回答（最近 10 条消息里最新的一条未完成的助手消息）；没有返回空串。
+ * 侧边栏关掉再打开、网络断过之后，服务器上的回答可能还在跑，扩展自己并不知道。
+ */
+export async function findRunningAnswer(sessionId: string): Promise<string> {
+  const res = await request<{ data: any[] }>(`/messages/${encodeURIComponent(sessionId)}/load?limit=10`)
+  const list = [...(res.data || [])].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+  return list.find((m) => m.role === 'assistant' && !m.is_completed)?.id || ''
+}
+
 /** 智能推理模式不在流里推送引用，结束后从消息记录里取 */
 export async function loadAssistantReferences(sessionId: string, messageId: string): Promise<Reference[]> {
   const res = await request<{ data: any[] }>(`/messages/${encodeURIComponent(sessionId)}/load?limit=10`)
@@ -229,7 +243,8 @@ export async function askStream(sessionId: string, opts: AskOptions): Promise<vo
       const j = await res.json()
       message = j?.error?.message || j?.error || j?.message || message
     } catch { /* ignore */ }
-    throw new ApiError(friendlyError(res.status, message), res.status)
+    const code = res.status === 409 && /another turn is already running/i.test(message) ? TURN_RUNNING : undefined
+    throw new ApiError(friendlyError(res.status, message), res.status, code)
   }
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
