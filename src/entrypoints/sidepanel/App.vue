@@ -116,26 +116,29 @@ async function onLogout() {
 
 .sp-tabs {
   display: inline-flex;
-  padding: 3px;
+  padding: 2px;
+  border: 1px solid var(--bw-line);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--bw-text) 6%, transparent);
+  background: var(--bw-surface-2);
 }
 
 .sp-tabs button {
-  height: 28px;
-  padding: 0 14px;
+  height: 26px;
+  padding: 0 13px;
   border: none;
   border-radius: 999px;
   background: none;
   color: var(--bw-text-2);
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 
 .sp-tabs button.on {
-  background: var(--bw-card);
-  color: var(--bw-brand);
-  font-weight: 600;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+  background: var(--bw-brand-grad);
+  color: #fff;
+  box-shadow: 0 4px 10px -4px rgba(8, 145, 178, 0.72);
 }
 
 .sp-main { flex: 1; min-height: 0; }

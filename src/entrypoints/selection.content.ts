@@ -109,37 +109,38 @@ const ICON = {
 const STYLE = `
 :host { all: initial; }
 .bar {
-  position: fixed; z-index: 2147483646; display: flex; align-items: center; gap: 2px; padding: 4px;
-  border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 12px; background: #fff; color: #1f2328;
-  box-shadow: 0 8px 28px -10px rgba(15, 23, 42, 0.35), 0 1px 3px rgba(15, 23, 42, 0.08);
-  font: 13px/1 "Microsoft YaHei UI", "PingFang SC", -apple-system, "Segoe UI", sans-serif;
-  animation: bw-in 0.12s ease-out;
+  position: fixed; z-index: 2147483646; display: flex; align-items: center; gap: 3px; padding: 4px 5px;
+  border: 1px solid rgba(34, 211, 238, 0.32); border-radius: 999px; background: rgba(15, 23, 42, 0.92); color: #f8fafc;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 14px 30px -10px rgba(8, 145, 178, 0.52), 0 2px 6px rgba(15, 23, 42, 0.25);
+  font: 12.5px/1 "Microsoft YaHei UI", "PingFang SC", -apple-system, "Segoe UI", sans-serif;
+  animation: bw-in 0.14s ease-out;
 }
-@keyframes bw-in { from { transform: translateY(4px); } }
-button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.act { height: 30px; padding: 0 10px; border-radius: 8px; white-space: nowrap; }
-.act:hover { background: rgba(8, 145, 178, 0.1); color: #0e7490; }
-.act svg { color: #0891b2; }
-.sep { width: 1px; height: 16px; margin: 0 2px; background: rgba(15, 23, 42, 0.1); }
-.x { justify-content: center; width: 26px; height: 26px; border-radius: 7px; color: #9aa3b2; }
-.x:hover { background: rgba(15, 23, 42, 0.06); color: #5b6270; }
+@keyframes bw-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
+button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; }
+.act { height: 28px; padding: 0 11px; border-radius: 999px; white-space: nowrap; color: #e2e8f0; transition: background 0.15s ease, filter 0.15s ease; }
+.act:hover { background: rgba(34, 211, 238, 0.16); color: #ffffff; }
+.act svg { color: #22d3ee; }
+.act.ask {
+  background: linear-gradient(135deg, #06b6d4 0%, #0891b2 65%, #0e7490 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 14px -6px rgba(6, 182, 212, 0.7);
+}
+.act.ask svg { color: #ffffff; }
+.act.ask:hover { filter: brightness(1.08); }
+.sep { width: 1px; height: 14px; margin: 0 2px; background: rgba(148, 163, 184, 0.22); }
+.x { justify-content: center; width: 26px; height: 26px; border-radius: 999px; color: #94a3b8; }
+.x:hover { background: rgba(255, 255, 255, 0.1); color: #f8fafc; }
 .menu {
-  position: absolute; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; min-width: 150px; padding: 4px;
-  border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 10px; background: #fff;
-  box-shadow: 0 8px 28px -10px rgba(15, 23, 42, 0.35);
+  position: absolute; top: calc(100% + 7px); right: 0; display: flex; flex-direction: column; min-width: 156px; padding: 5px;
+  border: 1px solid rgba(34, 211, 238, 0.26); border-radius: 12px; background: rgba(15, 23, 42, 0.96); color: #e2e8f0;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 14px 32px -10px rgba(15, 23, 42, 0.55);
 }
 .menu[hidden], .toast[hidden] { display: none; }
-.menu button { height: 32px; padding: 0 10px; border-radius: 7px; color: #5b6270; white-space: nowrap; }
-.menu button:hover { background: rgba(15, 23, 42, 0.05); color: #1f2328; }
-.toast { padding: 0 10px; height: 30px; display: inline-flex; align-items: center; color: #0e7490; white-space: nowrap; }
-@media (prefers-color-scheme: dark) {
-  .bar, .menu { border-color: rgba(255, 255, 255, 0.08); background: #1f232b; color: #e8eaed; }
-  .sep { background: rgba(255, 255, 255, 0.12); }
-  .menu button { color: #a3a9b5; }
-  .menu button:hover { background: rgba(255, 255, 255, 0.06); color: #e8eaed; }
-  .act:hover { color: #67e8f9; }
-  .toast { color: #67e8f9; }
-}
+.menu button { height: 32px; padding: 0 10px; border-radius: 8px; color: #cbd5e1; font-weight: 500; white-space: nowrap; }
+.menu button:hover { background: rgba(34, 211, 238, 0.16); color: #ffffff; }
+.toast { padding: 0 12px; height: 28px; display: inline-flex; align-items: center; color: #67e8f9; font-weight: 500; white-space: nowrap; }
 `
 
 function createToolbar(): Toolbar {

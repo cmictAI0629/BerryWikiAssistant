@@ -30,37 +30,42 @@
 
       <p v-if="error" class="pp-error">{{ error }} <a href="#" @click.prevent="view = 'settings'">检查设置</a></p>
 
-      <!-- 知识库卡片：最近文档 + 剪藏 -->
+      <!-- 三合一智能采集 Dock（前置） -->
+      <section class="pp-dock" aria-label="快速采集">
+        <button type="button" class="pp-tile" title="框选剪藏：在网页上框出一块区域，连同截图一起保存" @click="clip('bw:region-clip')">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/></svg>
+          <span>框选剪藏</span>
+        </button>
+        <button type="button" class="pp-tile pp-tile--main" title="智能剪藏：自动提取本页正文保存" @click="clip('bw:smart-clip')">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>
+          <span>智能剪藏本页</span>
+        </button>
+        <button type="button" class="pp-tile" title="Markdown 速记" @click="openSidePanel('note')">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+          <span>Markdown 速记</span>
+        </button>
+      </section>
+
+      <!-- 知识库卡片：最近文档 -->
       <section class="pp-kb bw-card">
         <div class="pp-kb__head">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" class="pp-kb__icon"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" class="pp-kb__icon"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>
           <select v-model="kbId" class="pp-kb__select" aria-label="知识库">
             <option v-for="kb in writableKbs" :key="kb.id" :value="kb.id">{{ kb.name }}</option>
           </select>
-          <a href="#" class="pp-kb__more" @click.prevent="openWeb(kbId)">更多…</a>
+          <a href="#" class="pp-kb__more" @click.prevent="openWeb(kbId)">打开知识库 ↗</a>
         </div>
         <ul class="pp-docs">
           <li v-if="docsLoading" class="pp-docs__empty">加载中…</li>
           <li v-else-if="!docs.length" class="pp-docs__empty">这个知识库还没有文档，剪藏一篇试试</li>
           <li v-for="d in docs" :key="d.id" class="pp-doc" :title="d.title || d.file_name" @click="openWeb(kbId)">
             <span class="pp-doc__icon">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>
             </span>
             <span class="pp-doc__title">{{ d.title || d.file_name }}</span>
             <span class="pp-doc__time">{{ relativeTime(d.updated_at || d.created_at) }}</span>
           </li>
         </ul>
-        <div class="pp-actions">
-          <button type="button" class="pp-action" title="框选剪藏：在网页上框出一块区域，连同截图一起保存" @click="clip('bw:region-clip')">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/></svg>
-          </button>
-          <button type="button" class="pp-action pp-action--main" title="智能剪藏：自动提取本页正文保存" @click="clip('bw:smart-clip')">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>
-          </button>
-          <button type="button" class="pp-action" title="Markdown 速记" @click="openSidePanel('note')">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
-          </button>
-        </div>
       </section>
 
       <!-- 提问 -->
@@ -236,9 +241,59 @@ function openShortcuts() {
   padding: 2px 2px 0;
 }
 
-.pp-who { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.pp-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pp-who small { color: var(--bw-text-3); font-size: 12px; }
+.pp-who { display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-width: 0; gap: 2px; }
+.pp-who b { overflow: hidden; max-width: 100%; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.pp-who small {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bw-brand-soft);
+  color: var(--bw-brand);
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pp-dock {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1fr;
+  gap: 8px;
+}
+
+.pp-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 6px;
+  border: 1px solid var(--bw-line);
+  border-radius: 14px;
+  background: var(--bw-card);
+  box-shadow: var(--bw-shadow);
+  color: var(--bw-text);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+
+.pp-tile svg { color: var(--bw-brand); }
+.pp-tile span { font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.pp-tile:hover { transform: translateY(-1px); border-color: var(--bw-line-strong); }
+.pp-tile:active { transform: scale(0.98); }
+
+.pp-tile--main {
+  border: none;
+  background: var(--bw-brand-grad);
+  color: #fff;
+  box-shadow: 0 10px 22px -10px rgba(8, 145, 178, 0.85);
+}
+
+.pp-tile--main svg { color: #fff; }
+.pp-tile--main:hover { filter: brightness(1.06); }
 
 .pp-more { position: relative; }
 
@@ -267,13 +322,13 @@ function openShortcuts() {
 .pp-error { margin: 0; color: var(--bw-danger); font-size: 12px; }
 .pp-error a { color: var(--bw-brand); }
 
-.pp-kb { padding: 10px 10px 14px; }
+.pp-kb { padding: 11px 12px; }
 
 .pp-kb__head {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 4px 8px;
+  padding: 0 2px 9px;
   border-bottom: 1px solid var(--bw-line);
 }
 
@@ -284,24 +339,26 @@ function openShortcuts() {
   min-width: 0;
   border: none;
   background: transparent;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
   outline: none;
 }
 
-.pp-kb__more { color: var(--bw-text-3); font-size: 12px; text-decoration: none; }
-.pp-kb__more:hover { color: var(--bw-brand); }
+.pp-kb__more { color: var(--bw-brand); font-size: 11.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.pp-kb__more:hover { text-decoration: underline; }
 
-.pp-docs { margin: 4px 0 0; padding: 0; list-style: none; }
+.pp-docs { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .pp-docs__empty { padding: 14px 6px; color: var(--bw-text-3); font-size: 12px; text-align: center; }
 
 .pp-doc {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 6px;
+  gap: 9px;
+  padding: 6px 7px;
   border-radius: 10px;
   cursor: pointer;
+  transition: background 0.14s ease;
 }
 
 .pp-doc:hover { background: var(--bw-brand-soft); }
@@ -309,50 +366,28 @@ function openShortcuts() {
 .pp-doc__icon {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--bw-text) 5%, transparent);
-  color: var(--bw-text-2);
+  background: var(--bw-surface-2);
+  color: var(--bw-brand);
+  flex-shrink: 0;
 }
 
-.pp-doc__title { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.pp-doc__time { flex-shrink: 0; color: var(--bw-text-3); font-size: 12px; }
+.pp-doc__title { flex: 1; min-width: 0; overflow: hidden; font-size: 12.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.pp-doc__time { flex-shrink: 0; color: var(--bw-text-3); font-size: 11px; }
 
-.pp-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  margin-top: 10px;
+.pp-ask {
+  padding: 10px 11px 9px;
+  border-color: var(--bw-line-strong);
+  background: var(--bw-card-solid);
+  box-shadow: 0 6px 20px -12px rgba(8, 145, 178, 0.35);
 }
 
-.pp-action {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--bw-text) 6%, transparent);
-  color: var(--bw-text-2);
-  cursor: pointer;
-  transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
+.pp-ask:focus-within {
+  border-color: var(--bw-brand);
+  box-shadow: 0 0 0 3px var(--bw-brand-soft);
 }
-
-.pp-action:hover { background: var(--bw-brand-soft-2); color: var(--bw-brand); transform: translateY(-1px); }
-
-.pp-action--main {
-  width: 50px;
-  height: 50px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--bw-brand) 65%, #38bdf8), var(--bw-brand));
-  color: #fff;
-  box-shadow: 0 10px 22px -10px var(--bw-brand);
-}
-
-.pp-action--main:hover { background: linear-gradient(135deg, color-mix(in srgb, var(--bw-brand) 65%, #38bdf8), var(--bw-brand)); color: #fff; filter: brightness(1.06); }
-
-.pp-ask { padding: 10px 10px 8px; }
 
 .pp-ask__input {
   width: 100%;
@@ -363,7 +398,14 @@ function openShortcuts() {
   line-height: 1.6;
 }
 
-.pp-ask__bar { display: flex; align-items: center; gap: 6px; }
+.pp-ask__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--bw-line);
+}
 .pp-ask__scope { max-width: 110px; }
 
 .pp-ask__agent {
@@ -380,16 +422,20 @@ function openShortcuts() {
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border: none;
   border-radius: 50%;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--bw-brand) 68%, #38bdf8), var(--bw-brand));
+  background: var(--bw-brand-grad);
   color: #fff;
   cursor: pointer;
+  box-shadow: 0 5px 12px -4px rgba(8, 145, 178, 0.72);
+  transition: filter 0.15s ease, transform 0.1s ease;
 }
 
-.pp-send:disabled { background: var(--bw-brand-soft-2); color: color-mix(in srgb, var(--bw-brand) 50%, transparent); cursor: default; }
+.pp-send:hover:not(:disabled) { filter: brightness(1.06); }
+.pp-send:active:not(:disabled) { transform: scale(0.95); }
+.pp-send:disabled { background: var(--bw-brand-soft-2); color: color-mix(in srgb, var(--bw-brand) 50%, transparent); box-shadow: none; cursor: default; }
 
 .pp-login { width: 380px; min-height: 500px; }
 .pp-settings { width: 380px; height: 580px; }
